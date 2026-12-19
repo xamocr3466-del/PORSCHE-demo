@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TYPE 992 — 911 Interactive 3D Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="intro-dark">
+  <!-- Studio Backdrop & 2D Aero Wind Layer -->
+  <div id="studio-backdrop"></div>
+  <canvas id="wind-canvas" aria-hidden="true"></canvas>
+
+  <!-- Fixed 3D WebGL Stage -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- 3D Projected Interactive Hotspots Layer -->
+  <div id="hotspot-layer" aria-hidden="true"></div>
+
+  <!-- Feedback Toast -->
+  <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
+
+  <!-- Hotspot Technical Detail Card -->
+  <div id="hotspot-modal" class="hotspot-modal" hidden>
+    <div class="hotspot-modal-top">
+      <span id="hotspot-tag" class="mono-tag">01 / COMPONENT</span>
+      <button id="hotspot-close" class="icon-close" aria-label="Close">✕</button>
+    </div>
+    <h3 id="hotspot-title">Component Name</h3>
+    <p id="hotspot-desc">Technical details appear here.</p>
+  </div>
+
+  <!-- Top Utility Header -->
+  <header class="top-bar">
+    <div class="top-left">
+      <span class="mono-tag">TYPE 992</span>
+      <span class="mono-sep">/</span>
+      <span class="mono-tag muted-tag hide-xs">TURBO S T-HYBRID</span>
+    </div>
+
+    <div class="top-controls">
+      <button id="stage-toggle" class="util-pill" title="Cycle Showroom Environment">
+        <span class="dot-indicator"></span>
+        <span id="stage-label">STUDIO DAY</span>
+      </button>
+      <button id="orbit-toggle" class="util-pill accent-pill">
+        <span id="orbit-label">360° STUDIO</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Vertical Scroll Progress Rail -->
+  <aside class="progress-rail" aria-hidden="true">
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+    <span id="scene-counter" class="mono-tag">01 / 05</span>
+  </aside>
+
+  <!-- Floating Bottom Scene Dock (Visible in Scroll Mode) -->
+  <nav class="bottom-dock" id="scroll-dock" aria-label="Section navigation">
+    <button class="dock-btn active" data-target="#hero" title="Overview">
+      <svg viewBox="0 0 36 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M4 11.5h28M7 11.5c1-4 4-6.5 10-6.5h4c5 0 8 2.5 9 6.5" stroke-linecap="round"/>
+        <circle cx="10.5" cy="11.5" r="2.2" fill="currentColor" stroke="none"/>
+        <circle cx="25.5" cy="11.5" r="2.2" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+    <button class="dock-btn" data-target="#heritage"><span>PROFILE</span></button>
+    <button class="dock-btn" data-target="#performance"><span>SPECS</span></button>
+    <button class="dock-btn" data-target="#aero"><span>AERO</span></button>
+    <button class="dock-btn" data-target="#build-summary"><span>BUILD</span></button>
+  </nav>
+
+  <!-- Responsive Tabbed 360° Studio Configurator Drawer -->
+  <section id="studio-drawer" class="studio-drawer" aria-label="3D Car Configurator">
+    <!-- Tab Header + Collapse Toggle -->
+    <div class="drawer-header">
+      <div class="drawer-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="paint" role="tab">PAINT</button>
+        <button class="tab-btn" data-tab="parts" role="tab">OPEN PARTS</button>
+        <button class="tab-btn" data-tab="lights" role="tab">LIGHTS &amp; FX</button>
+        <button class="tab-btn" data-tab="drive" role="tab">DRIVE &amp; CAM</button>
+      </div>
+      <button id="drawer-collapse-btn" class="chip-btn mini-btn" aria-label="Toggle Panel">
+        HIDE ⌄
+      </button>
+    </div>
+
+    <div class="drawer-body" id="drawer-body">
+      <!-- TAB 1: PAINT, FINISH, CALIPERS, RIMS -->
+      <div class="tab-panel active" data-panel="paint">
+        <div class="panel-grid">
+          <div class="control-group">
+            <span class="ctrl-label">
+              EXTERIOR — <strong id="active-paint-name">GT Silver Metallic</strong>
+            </span>
+            <div class="swatch-row" id="paint-swatches">
+              <label class="pts-picker" title="Paint-to-Sample Custom Color">
+                <input type="color" id="custom-paint-picker" value="#c8ccd2" />
+                <span>PTS</span>
+              </label>
+              <button id="pick-paint-btn" class="chip-btn mini-btn" title="Tap car body to target paint">
+                PICK PART
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="ctrl-label">FINISH</span>
+            <div class="chip-row" id="finish-presets">
+              <button class="chip-btn active" data-finish="gloss">GLOSS</button>
+              <button class="chip-btn" data-finish="matte">MATTE</button>
+              <button class="chip-btn" data-finish="chrome">CHROME</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="ctrl-label">CALIPERS</span>
+            <div class="swatch-row" id="caliper-swatches"></div>
+          </div>
+
+          <div class="control-group">
+            <span class="ctrl-label">RIMS</span>
+            <div class="swatch-row" id="rim-swatches"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: INTERACTIVE OPENABLE PARTS (BONNET, ENGINE/DICKY, DOORS, WINDOWS) -->
+      <div class="tab-panel" data-panel="parts">
+        <div class="parts-hint">
+          TAP ANY PART DIRECTLY ON THE 3D CAR (BONNET, REAR ENGINE BAY, DOORS OR WINDOWS) OR USE CONTROLS BELOW:
+        </div>
+        <div class="chip-row">
+          <button id="part-bonnet-btn" class="chip-btn">BONNET / FRUNK</button>
+          <button id="part-engine-btn" class="chip-btn">ENGINE BAY (DICKY)</button>
+          <button id="part-ldoor-btn" class="chip-btn">LEFT DOOR</button>
+          <button id="part-rdoor-btn" class="chip-btn">RIGHT DOOR</button>
+          <button id="part-windows-btn" class="chip-btn">WINDOWS</button>
+          <button id="part-xray-btn" class="chip-btn">X-RAY SHELL</button>
+          <button id="part-closeall-btn" class="chip-btn snap-btn">CLOSE ALL</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: LIGHTS, HAZARDS, STANCE, WIREFRAME -->
+      <div class="tab-panel" data-panel="lights">
+        <div class="chip-row">
+          <button id="lights-toggle" class="chip-btn">LIGHTS: OFF</button>
+          <button id="hazards-toggle" class="chip-btn">HAZARDS: OFF</button>
+          <button id="stance-toggle" class="chip-btn">STANCE: STD</button>
+          <button id="wireframe-toggle" class="chip-btn">WIREFRAME</button>
+          <button id="hotspots-toggle" class="chip-btn active">3D PINS: ON</button>
+          <button id="flip-car-btn" class="chip-btn" title="Flip car front/rear 180°">FLIP 180°</button>
+        </div>
+      </div>
+
+      <!-- TAB 4: CAMERAS, DYNO, CINEMA, REV SYNTH & SNAPSHOT -->
+      <div class="tab-panel" data-panel="drive">
+        <div class="panel-grid">
+          <div class="control-group">
+            <span class="ctrl-label">CAMERA ANGLES</span>
+            <div class="chip-row" id="cam-presets">
+              <button class="chip-btn active" data-cam="front">3/4 FRONT</button>
+              <button class="chip-btn" data-cam="side">SIDE</button>
+              <button class="chip-btn" data-cam="rear">REAR</button>
+              <button class="chip-btn" data-cam="top">AERO TOP</button>
+              <button class="chip-btn" data-cam="low">TRACK LOW</button>
+              <button class="chip-btn" data-cam="cockpit">COCKPIT</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="ctrl-label">MOTION &amp; EXPORT</span>
+            <div class="chip-row">
+              <button id="dyno-toggle" class="chip-btn">DYNO: OFF</button>
+              <button id="cinema-toggle" class="chip-btn">AUTO-CINEMA</button>
+              <button id="snapshot-btn" class="chip-btn snap-btn">SNAPSHOT PNG</button>
+            </div>
+          </div>
+
+          <div class="rpm-widget">
+            <button id="rev-btn" class="rev-btn">HOLD TO REV</button>
+            <div class="rpm-meter">
+              <div class="rpm-bar"><div id="rpm-fill"></div></div>
+              <span id="rpm-readout" class="mono-tag">0900 RPM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- SCENE 1: HERO -->
+    <section id="hero" class="scene scene-hero">
+      <div class="giant-numeral" aria-hidden="true">911</div>
+
+      <div class="hero-footer">
+        <div class="hero-headline">
+          <h1>BORN AT<br />322 KM/H</h1>
+        </div>
+
+        <button class="cta-pill" id="explore-btn">
+          <span>CONFIGURE 3D</span>
+          <span class="cta-dot">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCENE 2: HERITAGE / SIDE PROFILE -->
+    <section id="heritage" class="scene scene-heritage">
+      <div class="editorial-block">
+        <span class="section-eyebrow">01 / SILHOUETTE</span>
+        <h2>
+          SIXTY<br />
+          YEARS<br />
+          OF ONE<br />
+          IDEA
+        </h2>
+        <p>
+          An unmistakable flyline refined across eight generations. Every curve
+          balances timeless proportion with rear-engine poise—engineered to cut
+          through time as effortlessly as air.
+        </p>
+      </div>
+    </section>
+
+    <!-- SCENE 3: PERFORMANCE / HORIZONTAL TELEMETRY BAR -->
+    <section id="performance" class="scene scene-performance">
+      <div class="telemetry-strip">
+        <div class="telemetry-item">
+          <div class="stat-value">
+            <span class="counter" data-target="711" data-decimals="0">0</span>
+          </div>
+          <div class="stat-label">SYSTEM POWER (PS)</div>
+        </div>
+
+        <div class="telemetry-item">
+          <div class="stat-value">
+            <span class="counter" data-target="800" data-decimals="0">0</span>
+          </div>
+          <div class="stat-label">PEAK TORQUE (NM)</div>
+        </div>
+
+        <div class="telemetry-item">
+          <div class="stat-value">
+            <span class="counter" data-target="2.4" data-decimals="1">0.0</span>
+          </div>
+          <div class="stat-label">0–60 MPH (SEC)</div>
+        </div>
+
+        <div class="telemetry-item">
+          <div class="stat-value">
+            <span class="counter" data-target="322" data-decimals="0">0</span>
+          </div>
+          <div class="stat-label">TOP TRACK SPEED (KM/H)</div>
+        </div>
+
+        <div class="telemetry-item">
+          <div class="stat-value">
+            <span class="counter" data-target="3.6" data-decimals="1">0.0</span>
+          </div>
+          <div class="stat-label">TWIN-eTURBO BOXER (L)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 4: AERODYNAMICS + LIVE WIND TUNNEL SIMULATOR -->
+    <section id="aero" class="scene scene-aero">
+      <div class="editorial-block aero-copy">
+        <span class="section-eyebrow">02 / ACTIVE AERODYNAMICS</span>
+        <h2>
+          WHERE THE<br />
+          <span class="muted">AIR</span> HITS
+        </h2>
+        <p>
+          Auto-deploying front spoiler, active cooling air flaps, and a multi-stage
+          rear wing reshape airflow in real time. Drag the velocity slider to test
+          simulated wind tunnel load.
+        </p>
+      </div>
+
+      <aside class="aero-card">
+        <div class="aero-card-header">
+          <span>WIND TUNNEL SIMULATOR</span>
+          <span class="live-dot"></span>
+        </div>
+
+        <div class="aero-metrics">
+          <div>
+            <div class="aero-num"><span id="aero-downforce-val">181</span><span>KG</span></div>
+            <div class="aero-sub">EST. DOWNFORCE</div>
+          </div>
+          <div>
+            <div class="aero-num"><span id="aero-speed-val">260</span><span>KM/H</span></div>
+            <div class="aero-sub">AIRFLOW VELOCITY</div>
+          </div>
+        </div>
+
+        <label class="slider-wrap">
+          <input id="aero-speed-slider" type="range" min="100" max="322" value="260" />
+        </label>
+
+        <div class="aero-bar">
+          <div id="aero-bar-fill" class="aero-bar-fill"></div>
+        </div>
+        <div class="aero-foot">
+          PAA REAR WING: <strong id="aero-wing-status">PERFORMANCE</strong>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SCENE 5: PERSONALIZED BUILD SUMMARY -->
+    <section id="build-summary" class="scene scene-summary">
+      <div class="summary-card">
+        <span class="section-eyebrow">03 / YOUR SPECIFICATION</span>
+        <h2>TYPE 992<br />COMMISSION</h2>
+
+        <div class="summary-grid">
+          <div class="sum-row">
+            <span>EXTERIOR PAINT</span>
+            <strong id="summary-paint">GT Silver Metallic</strong>
+          </div>
+          <div class="sum-row">
+            <span>PAINT FINISH</span>
+            <strong id="summary-finish">Gloss Metallic</strong>
+          </div>
+          <div class="sum-row">
+            <span>BRAKE CALIPERS</span>
+            <strong id="summary-caliper">Guards Red</strong>
+          </div>
+          <div class="sum-row">
+            <span>PASM STANCE</span>
+            <strong id="summary-stance">Standard</strong>
+          </div>
+          <div class="sum-row">
+            <span>POWERTRAIN</span>
+            <strong>3.6L T-Hybrid · 8-Speed PDK</strong>
+          </div>
+        </div>
+
+        <div class="summary-actions">
+          <button id="open-studio-btn" class="cta-pill visible-cta">
+            <span>OPEN 360° STUDIO</span>
+            <span class="cta-dot">↻</span>
+          </button>
+          <button id="download-spec-btn" class="util-pill">EXPORT SPEC (.TXT)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
